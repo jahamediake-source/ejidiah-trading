@@ -21,6 +21,7 @@ export const tradesTable = pgTable("trades", {
   confidence: integer("confidence").notNull(),
   regime: text("regime"),
   notes: text("notes"),
+  mt5Ticket: text("mt5_ticket"),
   openedAt: timestamp("opened_at").notNull().defaultNow(),
   closedAt: timestamp("closed_at"),
 });

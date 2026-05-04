@@ -1,9 +1,26 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
-import { mt5EventsTable } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { db, mt5EventsTable, tradesTable, signalsTable, portfolioSnapshotsTable, marketRegimesTable } from "@workspace/db";
+import { desc, eq, and } from "drizzle-orm";
 
 const router = Router();
+
+async function getLatestRegime() {
+  const [regime] = await db
+    .select({ regime: marketRegimesTable.regime })
+    .from(marketRegimesTable)
+    .orderBy(desc(marketRegimesTable.detectedAt))
+    .limit(1);
+  return regime?.regime ?? "TRENDING";
+}
+
+async function getLatestBalance() {
+  const [snap] = await db
+    .select()
+    .from(portfolioSnapshotsTable)
+    .orderBy(desc(portfolioSnapshotsTable.recordedAt))
+    .limit(1);
+  return snap ? Number(snap.balance) : 10000;
+}
 
 router.post("/webhook", async (req, res) => {
   try {
@@ -20,6 +37,9 @@ router.post("/webhook", async (req, res) => {
       equity?: number;
       ticket?: string;
       comment?: string;
+      confidence?: number;
+      strategy?: string;
+      regime?: string;
     };
 
     if (!body.event) {
@@ -31,6 +51,7 @@ router.post("/webhook", async (req, res) => {
       return res.status(400).json({ error: "invalid_event", message: `event must be one of: ${validEvents.join(", ")}` });
     }
 
+    // Log the raw event
     const [inserted] = await db
       .insert(mt5EventsTable)
       .values({
@@ -50,7 +71,94 @@ router.post("/webhook", async (req, res) => {
       })
       .returning();
 
-    req.log.info({ eventType: body.event, symbol: body.symbol }, "MT5 webhook received");
+    // ── Auto-integration: create records based on event type ──────────────
+
+    if (body.event === "signal" && body.symbol && body.direction && body.price) {
+      const sl = body.stopLoss ?? 0;
+      const tp = body.takeProfit ?? 0;
+      const slDist = Math.abs(body.price - sl);
+      const tpDist = Math.abs(tp - body.price);
+      const rr = slDist > 0 ? Math.round((tpDist / slDist) * 100) / 100 : 2.0;
+      const regime = body.regime ?? (await getLatestRegime());
+
+      await db.insert(signalsTable).values({
+        symbol: body.symbol,
+        direction: body.direction,
+        strategy: body.strategy ?? "MT5",
+        entryPrice: String(body.price),
+        stopLoss: String(sl),
+        takeProfit: String(tp),
+        confidence: body.confidence ?? 70,
+        regime,
+        riskReward: String(rr),
+        notes: body.comment ?? `MT5 signal — ticket: ${body.ticket ?? "N/A"}`,
+        status: "active",
+      });
+    }
+
+    if (body.event === "trade_open" && body.symbol && body.direction && body.price) {
+      const regime = body.regime ?? (await getLatestRegime());
+      await db.insert(tradesTable).values({
+        symbol: body.symbol,
+        direction: body.direction as "BUY" | "SELL",
+        strategy: body.strategy ?? "MT5",
+        entryPrice: String(body.price),
+        stopLoss: String(body.stopLoss ?? 0),
+        takeProfit: String(body.takeProfit ?? 0),
+        lotSize: String(body.lotSize ?? 0.01),
+        confidence: body.confidence ?? 70,
+        regime,
+        notes: body.comment ?? null,
+        mt5Ticket: body.ticket ?? null,
+        status: "open",
+      });
+    }
+
+    if (body.event === "trade_close" && body.ticket) {
+      // Find the matching open trade by ticket number
+      const [openTrade] = await db
+        .select()
+        .from(tradesTable)
+        .where(and(eq(tradesTable.mt5Ticket, body.ticket), eq(tradesTable.status, "open")))
+        .limit(1);
+
+      if (openTrade) {
+        const exitPrice = body.price ?? 0;
+        const pnl = body.pnl ?? 0;
+        const entryPrice = Number(openTrade.entryPrice);
+        const pipSize = openTrade.symbol.includes("JPY") ? 0.01 : 0.0001;
+        const pnlPips = Math.round(
+          (openTrade.direction === "BUY" ? exitPrice - entryPrice : entryPrice - exitPrice) / pipSize
+        );
+
+        await db
+          .update(tradesTable)
+          .set({
+            exitPrice: String(exitPrice),
+            pnl: String(pnl),
+            pnlPips: String(pnlPips),
+            status: "closed",
+            closedAt: new Date(),
+          })
+          .where(eq(tradesTable.id, openTrade.id));
+      }
+    }
+
+    if (body.event === "account_update" && body.balance !== undefined && body.equity !== undefined) {
+      const currentBalance = await getLatestBalance();
+      const peakBalance = Math.max(currentBalance, body.balance);
+      const drawdown = peakBalance > 0 ? ((peakBalance - body.equity) / peakBalance) * 100 : 0;
+      const pnl = body.equity - body.balance;
+
+      await db.insert(portfolioSnapshotsTable).values({
+        balance: String(body.balance),
+        equity: String(body.equity),
+        pnl: String(pnl),
+        drawdown: String(Math.round(drawdown * 10000) / 10000),
+      });
+    }
+
+    req.log.info({ eventType: body.event, symbol: body.symbol }, "MT5 webhook processed");
 
     return res.json({ ok: true, message: `${body.event} event recorded`, eventId: inserted.id });
   } catch (err) {
