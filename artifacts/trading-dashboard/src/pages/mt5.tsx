@@ -35,54 +35,129 @@ function eventIcon(type: string) {
   }
 }
 
-const EA_CODE = `// ===== EJIDIAH AI — MT5 Webhook EA =====
-// Paste this into your MQL5 Expert Advisor
-
+const EA_CODE = `//+------------------------------------------------------------------+
+//|                                              EJIDIAH AI.mq5      |
+//|                         Ejidiah AI Trading Platform Bridge       |
+//+------------------------------------------------------------------+
+#property copyright "Ejidiah AI"
+#property version   "1.00"
 #property strict
-string WEBHOOK_URL = "${getWebhookUrl()}";
 
-void SendWebhook(string event_type, string symbol = "",
-                 double price = 0, double sl = 0,
-                 double tp = 0, double lots = 0,
-                 double pnl = 0, string ticket = "",
-                 double balance = 0, double equity = 0) {
-  string body = "{";
-  body += "\\"event\\":\\"" + event_type + "\\"";
-  if (symbol != "") body += ",\\"symbol\\":\\"" + symbol + "\\"";
-  if (price > 0)    body += ",\\"price\\":" + DoubleToString(price, 5);
-  if (sl > 0)       body += ",\\"stopLoss\\":" + DoubleToString(sl, 5);
-  if (tp > 0)       body += ",\\"takeProfit\\":" + DoubleToString(tp, 5);
-  if (lots > 0)     body += ",\\"lotSize\\":" + DoubleToString(lots, 2);
-  if (pnl != 0)     body += ",\\"pnl\\":" + DoubleToString(pnl, 2);
-  if (ticket != "") body += ",\\"ticket\\":\\"" + ticket + "\\"";
-  if (balance > 0)  body += ",\\"balance\\":" + DoubleToString(balance, 2);
-  if (equity > 0)   body += ",\\"equity\\":" + DoubleToString(equity, 2);
-  body += "}";
+//--- Inputs
+input string WebhookURL          = "${getWebhookUrl()}";
+input int    HeartbeatSeconds    = 30;   // Account update interval (seconds)
 
-  char post[]; StringToCharArray(body, post, 0, StringLen(body));
-  char result[]; string headers = "";
-  string req_headers = "Content-Type: application/json\\r\\n";
-  WebRequest("POST", WEBHOOK_URL, req_headers, 5000, post, result, headers);
+//--- State
+datetime g_lastHeartbeat = 0;
+
+//+------------------------------------------------------------------+
+//| EA Initialisation                                                |
+//+------------------------------------------------------------------+
+int OnInit()
+{
+   Print("Ejidiah AI Bridge started. URL: ", WebhookURL);
+   // Send initial ping so the dashboard shows EA Connected
+   SendWebhook("ping", "", 0, 0, 0, 0, 0, "",
+               AccountInfoDouble(ACCOUNT_BALANCE),
+               AccountInfoDouble(ACCOUNT_EQUITY));
+   return INIT_SUCCEEDED;
 }
 
-// --- Call examples inside OnTick / OnTrade ---
+//+------------------------------------------------------------------+
+//| EA Deinitialisation                                              |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+{
+   Print("Ejidiah AI Bridge stopped. Reason code: ", reason);
+}
 
-// On new signal detected:
-// SendWebhook("signal", _Symbol, Ask, stopLoss, takeProfit, lots);
+//+------------------------------------------------------------------+
+//| Tick handler — sends throttled account heartbeat                |
+//+------------------------------------------------------------------+
+void OnTick()
+{
+   if((int)(TimeCurrent() - g_lastHeartbeat) >= HeartbeatSeconds)
+   {
+      SendWebhook("account_update", "", 0, 0, 0, 0, 0, "",
+                  AccountInfoDouble(ACCOUNT_BALANCE),
+                  AccountInfoDouble(ACCOUNT_EQUITY));
+      g_lastHeartbeat = TimeCurrent();
+   }
+}
 
-// On trade open:
-// SendWebhook("trade_open", _Symbol, OrderOpenPrice(),
-//             OrderStopLoss(), OrderTakeProfit(), OrderLots(),
-//             0, IntegerToString(OrderTicket()));
+//+------------------------------------------------------------------+
+//| Trade transaction handler — auto-detects opens & closes         |
+//+------------------------------------------------------------------+
+void OnTradeTransaction(const MqlTradeTransaction &trans,
+                        const MqlTradeRequest     &request,
+                        const MqlTradeResult      &result)
+{
+   if(trans.type != TRADE_TRANSACTION_DEAL_ADD) return;
 
-// On trade close:
-// SendWebhook("trade_close", _Symbol, OrderClosePrice(),
-//             0, 0, OrderLots(), OrderProfit(),
-//             IntegerToString(OrderTicket()));
+   ulong dealTicket = trans.deal;
+   if(!HistoryDealSelect(dealTicket)) return;
 
-// On each tick (account heartbeat):
-// SendWebhook("account_update", "", 0, 0, 0, 0, 0, "",
-//             AccountBalance(), AccountEquity());`;
+   ENUM_DEAL_ENTRY entryType =
+      (ENUM_DEAL_ENTRY)HistoryDealGetInteger(dealTicket, DEAL_ENTRY);
+   ENUM_DEAL_TYPE  dealType  =
+      (ENUM_DEAL_TYPE)HistoryDealGetInteger(dealTicket, DEAL_TYPE);
+
+   string sym    = HistoryDealGetString(dealTicket,  DEAL_SYMBOL);
+   double price  = HistoryDealGetDouble(dealTicket,  DEAL_PRICE);
+   double sl     = HistoryDealGetDouble(dealTicket,  DEAL_SL);
+   double tp     = HistoryDealGetDouble(dealTicket,  DEAL_TP);
+   double lots   = HistoryDealGetDouble(dealTicket,  DEAL_VOLUME);
+   double pnl    = HistoryDealGetDouble(dealTicket,  DEAL_PROFIT);
+   string dir    = (dealType == DEAL_TYPE_BUY) ? "BUY" : "SELL";
+   string tkt    = IntegerToString(dealTicket);
+
+   if(entryType == DEAL_ENTRY_IN)
+   {
+      SendWebhook("trade_open", sym, price, sl, tp, lots, 0, tkt,
+                  AccountInfoDouble(ACCOUNT_BALANCE),
+                  AccountInfoDouble(ACCOUNT_EQUITY));
+   }
+   else if(entryType == DEAL_ENTRY_OUT || entryType == DEAL_ENTRY_INOUT)
+   {
+      SendWebhook("trade_close", sym, price, 0, 0, lots, pnl, tkt,
+                  AccountInfoDouble(ACCOUNT_BALANCE),
+                  AccountInfoDouble(ACCOUNT_EQUITY));
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Send JSON POST to the Ejidiah AI webhook                        |
+//+------------------------------------------------------------------+
+void SendWebhook(string ev, string sym, double price, double sl,
+                 double tp, double lots, double pnl,
+                 string ticket, double bal, double eq)
+{
+   string body = "{";
+   body += "\\"event\\":\\"" + ev + "\\"";
+   if(sym    != "") body += ",\\"symbol\\":\\"" + sym + "\\"";
+   if(price  >  0) body += ",\\"price\\":" + DoubleToString(price, 5);
+   if(sl     >  0) body += ",\\"stopLoss\\":" + DoubleToString(sl, 5);
+   if(tp     >  0) body += ",\\"takeProfit\\":" + DoubleToString(tp, 5);
+   if(lots   >  0) body += ",\\"lotSize\\":" + DoubleToString(lots, 2);
+   if(pnl   != 0)  body += ",\\"pnl\\":" + DoubleToString(pnl, 2);
+   if(ticket != "") body += ",\\"ticket\\":\\"" + ticket + "\\"";
+   if(bal    >  0) body += ",\\"balance\\":" + DoubleToString(bal, 2);
+   if(eq     >  0) body += ",\\"equity\\":" + DoubleToString(eq, 2);
+   body += "}";
+
+   char   post[];   StringToCharArray(body, post, 0, StringLen(body));
+   char   res[];
+   string resHeaders = "";
+   string reqHeaders = "Content-Type: application/json\\r\\n";
+
+   int httpCode = WebRequest("POST", WebhookURL, reqHeaders,
+                              5000, post, res, resHeaders);
+   if(httpCode == -1)
+      Print("Ejidiah AI: WebRequest failed. Error=", GetLastError(),
+            " — Add domain to: Tools > Options > Expert Advisors > Allow WebRequest");
+   else
+      Print("Ejidiah AI: [", ev, "] HTTP ", httpCode);
+}`;
 
 export default function MT5Page() {
   const { toast } = useToast();
