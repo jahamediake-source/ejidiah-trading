@@ -249,6 +249,64 @@ export interface DashboardStats {
   avgRR?: number | null;
 }
 
+export type Mt5WebhookPayloadEvent =
+  (typeof Mt5WebhookPayloadEvent)[keyof typeof Mt5WebhookPayloadEvent];
+
+export const Mt5WebhookPayloadEvent = {
+  signal: "signal",
+  trade_open: "trade_open",
+  trade_close: "trade_close",
+  account_update: "account_update",
+  ping: "ping",
+} as const;
+
+export interface Mt5WebhookPayload {
+  event: Mt5WebhookPayloadEvent;
+  symbol?: string | null;
+  direction?: string | null;
+  price?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  lotSize?: number | null;
+  pnl?: number | null;
+  balance?: number | null;
+  equity?: number | null;
+  ticket?: string | null;
+  comment?: string | null;
+}
+
+export interface Mt5WebhookResponse {
+  ok: boolean;
+  message: string;
+  eventId: number;
+}
+
+export interface Mt5Event {
+  id: number;
+  eventType: string;
+  symbol?: string | null;
+  direction?: string | null;
+  price?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  lotSize?: number | null;
+  pnl?: number | null;
+  balance?: number | null;
+  equity?: number | null;
+  ticket?: string | null;
+  comment?: string | null;
+  receivedAt: string;
+}
+
+export interface Mt5Status {
+  connected: boolean;
+  lastSeen?: string | null;
+  lastEvent?: string | null;
+  balance?: number | null;
+  equity?: number | null;
+  minutesSinceLastPing?: number | null;
+}
+
 export type GetPortfolioSnapshotsParams = {
   days?: number;
 };
@@ -282,3 +340,7 @@ export const ListSignalsStatus = {
   triggered: "triggered",
   all: "all",
 } as const;
+
+export type GetMt5ActivityParams = {
+  limit?: number;
+};

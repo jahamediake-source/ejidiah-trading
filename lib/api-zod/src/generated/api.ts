@@ -309,3 +309,73 @@ export const GetDashboardStatsResponse = zod.object({
   worstTrade: zod.number().nullish(),
   avgRR: zod.number().nullish(),
 });
+
+/**
+ * Called by your MQL5 EA to push signals, trade events, and account updates
+ * @summary Receive event from MT5 EA
+ */
+export const Mt5WebhookBody = zod.object({
+  event: zod.enum([
+    "signal",
+    "trade_open",
+    "trade_close",
+    "account_update",
+    "ping",
+  ]),
+  symbol: zod.string().nullish(),
+  direction: zod.string().nullish(),
+  price: zod.number().nullish(),
+  stopLoss: zod.number().nullish(),
+  takeProfit: zod.number().nullish(),
+  lotSize: zod.number().nullish(),
+  pnl: zod.number().nullish(),
+  balance: zod.number().nullish(),
+  equity: zod.number().nullish(),
+  ticket: zod.string().nullish(),
+  comment: zod.string().nullish(),
+});
+
+export const Mt5WebhookResponse = zod.object({
+  ok: zod.boolean(),
+  message: zod.string(),
+  eventId: zod.number(),
+});
+
+/**
+ * @summary Get recent MT5 activity events
+ */
+export const getMt5ActivityQueryLimitDefault = 30;
+
+export const GetMt5ActivityQueryParams = zod.object({
+  limit: zod.coerce.number().default(getMt5ActivityQueryLimitDefault),
+});
+
+export const GetMt5ActivityResponseItem = zod.object({
+  id: zod.number(),
+  eventType: zod.string(),
+  symbol: zod.string().nullish(),
+  direction: zod.string().nullish(),
+  price: zod.number().nullish(),
+  stopLoss: zod.number().nullish(),
+  takeProfit: zod.number().nullish(),
+  lotSize: zod.number().nullish(),
+  pnl: zod.number().nullish(),
+  balance: zod.number().nullish(),
+  equity: zod.number().nullish(),
+  ticket: zod.string().nullish(),
+  comment: zod.string().nullish(),
+  receivedAt: zod.coerce.date(),
+});
+export const GetMt5ActivityResponse = zod.array(GetMt5ActivityResponseItem);
+
+/**
+ * @summary Get MT5 connection status
+ */
+export const GetMt5StatusResponse = zod.object({
+  connected: zod.boolean(),
+  lastSeen: zod.coerce.date().nullish(),
+  lastEvent: zod.string().nullish(),
+  balance: zod.number().nullish(),
+  equity: zod.number().nullish(),
+  minutesSinceLastPing: zod.number().nullish(),
+});

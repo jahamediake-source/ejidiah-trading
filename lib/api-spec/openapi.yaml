@@ -18,6 +18,8 @@ tags:
     description: Portfolio and account operations
   - name: market
     description: Market regime and analysis
+  - name: mt5
+    description: MetaTrader 5 integration
 
 paths:
   /healthz:
@@ -303,6 +305,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardStats"
+
+  /mt5/webhook:
+    post:
+      operationId: mt5Webhook
+      tags: [mt5]
+      summary: Receive event from MT5 EA
+      description: Called by your MQL5 EA to push signals, trade events, and account updates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Mt5WebhookPayload"
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mt5WebhookResponse"
+
+  /mt5/activity:
+    get:
+      operationId: getMt5Activity
+      tags: [mt5]
+      summary: Get recent MT5 activity events
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: MT5 activity log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Mt5Event"
+
+  /mt5/status:
+    get:
+      operationId: getMt5Status
+      tags: [mt5]
+      summary: Get MT5 connection status
+      responses:
+        "200":
+          description: MT5 status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mt5Status"
 
 components:
   schemas:
@@ -645,3 +701,123 @@ components:
           type: number
           nullable: true
       required: [balance, totalPnl, dailyPnl, winRate, totalTrades, openTrades, activeSignals, drawdown, consecutiveLosses]
+
+    Mt5WebhookPayload:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [signal, trade_open, trade_close, account_update, ping]
+        symbol:
+          type: string
+          nullable: true
+        direction:
+          type: string
+          nullable: true
+        price:
+          type: number
+          nullable: true
+        stopLoss:
+          type: number
+          nullable: true
+        takeProfit:
+          type: number
+          nullable: true
+        lotSize:
+          type: number
+          nullable: true
+        pnl:
+          type: number
+          nullable: true
+        balance:
+          type: number
+          nullable: true
+        equity:
+          type: number
+          nullable: true
+        ticket:
+          type: string
+          nullable: true
+        comment:
+          type: string
+          nullable: true
+      required: [event]
+
+    Mt5WebhookResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        eventId:
+          type: integer
+      required: [ok, message, eventId]
+
+    Mt5Event:
+      type: object
+      properties:
+        id:
+          type: integer
+        eventType:
+          type: string
+        symbol:
+          type: string
+          nullable: true
+        direction:
+          type: string
+          nullable: true
+        price:
+          type: number
+          nullable: true
+        stopLoss:
+          type: number
+          nullable: true
+        takeProfit:
+          type: number
+          nullable: true
+        lotSize:
+          type: number
+          nullable: true
+        pnl:
+          type: number
+          nullable: true
+        balance:
+          type: number
+          nullable: true
+        equity:
+          type: number
+          nullable: true
+        ticket:
+          type: string
+          nullable: true
+        comment:
+          type: string
+          nullable: true
+        receivedAt:
+          type: string
+          format: date-time
+      required: [id, eventType, receivedAt]
+
+    Mt5Status:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        lastSeen:
+          type: string
+          format: date-time
+          nullable: true
+        lastEvent:
+          type: string
+          nullable: true
+        balance:
+          type: number
+          nullable: true
+        equity:
+          type: number
+          nullable: true
+        minutesSinceLastPing:
+          type: number
+          nullable: true
+      required: [connected]

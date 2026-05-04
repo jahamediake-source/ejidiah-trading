@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { Activity, BarChart2, Briefcase, LayoutDashboard, Radio } from "lucide-react";
+import { Activity, BarChart2, Briefcase, LayoutDashboard, Radio, MonitorDot } from "lucide-react";
 import { useHealthCheck } from "@workspace/api-client-react";
 
 const navigation = [
@@ -9,6 +9,7 @@ const navigation = [
   { name: "Signals", href: "/signals", icon: Radio },
   { name: "Portfolio", href: "/portfolio", icon: BarChart2 },
   { name: "Market Regime", href: "/market", icon: Activity },
+  { name: "MT5 Bridge", href: "/mt5", icon: MonitorDot },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {

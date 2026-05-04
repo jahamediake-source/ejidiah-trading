@@ -23,11 +23,16 @@ import type {
   CreateTrade,
   DashboardStats,
   ErrorResponse,
+  GetMt5ActivityParams,
   GetPortfolioSnapshotsParams,
   HealthStatus,
   ListSignalsParams,
   ListTradesParams,
   MarketRegime,
+  Mt5Event,
+  Mt5Status,
+  Mt5WebhookPayload,
+  Mt5WebhookResponse,
   PortfolioSnapshot,
   PortfolioSummary,
   Signal,
@@ -1315,6 +1320,262 @@ export function useGetDashboardStats<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetDashboardStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Called by your MQL5 EA to push signals, trade events, and account updates
+ * @summary Receive event from MT5 EA
+ */
+export const getMt5WebhookUrl = () => {
+  return `/api/mt5/webhook`;
+};
+
+export const mt5Webhook = async (
+  mt5WebhookPayload: Mt5WebhookPayload,
+  options?: RequestInit,
+): Promise<Mt5WebhookResponse> => {
+  return customFetch<Mt5WebhookResponse>(getMt5WebhookUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(mt5WebhookPayload),
+  });
+};
+
+export const getMt5WebhookMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof mt5Webhook>>,
+    TError,
+    { data: BodyType<Mt5WebhookPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof mt5Webhook>>,
+  TError,
+  { data: BodyType<Mt5WebhookPayload> },
+  TContext
+> => {
+  const mutationKey = ["mt5Webhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof mt5Webhook>>,
+    { data: BodyType<Mt5WebhookPayload> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return mt5Webhook(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type Mt5WebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof mt5Webhook>>
+>;
+export type Mt5WebhookMutationBody = BodyType<Mt5WebhookPayload>;
+export type Mt5WebhookMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Receive event from MT5 EA
+ */
+export const useMt5Webhook = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof mt5Webhook>>,
+    TError,
+    { data: BodyType<Mt5WebhookPayload> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof mt5Webhook>>,
+  TError,
+  { data: BodyType<Mt5WebhookPayload> },
+  TContext
+> => {
+  return useMutation(getMt5WebhookMutationOptions(options));
+};
+
+/**
+ * @summary Get recent MT5 activity events
+ */
+export const getGetMt5ActivityUrl = (params?: GetMt5ActivityParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/mt5/activity?${stringifiedParams}`
+    : `/api/mt5/activity`;
+};
+
+export const getMt5Activity = async (
+  params?: GetMt5ActivityParams,
+  options?: RequestInit,
+): Promise<Mt5Event[]> => {
+  return customFetch<Mt5Event[]>(getGetMt5ActivityUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMt5ActivityQueryKey = (params?: GetMt5ActivityParams) => {
+  return [`/api/mt5/activity`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMt5ActivityQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMt5Activity>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetMt5ActivityParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMt5Activity>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMt5ActivityQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMt5Activity>>> = ({
+    signal,
+  }) => getMt5Activity(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMt5Activity>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMt5ActivityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMt5Activity>>
+>;
+export type GetMt5ActivityQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get recent MT5 activity events
+ */
+
+export function useGetMt5Activity<
+  TData = Awaited<ReturnType<typeof getMt5Activity>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetMt5ActivityParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMt5Activity>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMt5ActivityQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get MT5 connection status
+ */
+export const getGetMt5StatusUrl = () => {
+  return `/api/mt5/status`;
+};
+
+export const getMt5Status = async (
+  options?: RequestInit,
+): Promise<Mt5Status> => {
+  return customFetch<Mt5Status>(getGetMt5StatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMt5StatusQueryKey = () => {
+  return [`/api/mt5/status`] as const;
+};
+
+export const getGetMt5StatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMt5Status>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMt5Status>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMt5StatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMt5Status>>> = ({
+    signal,
+  }) => getMt5Status({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMt5Status>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMt5StatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMt5Status>>
+>;
+export type GetMt5StatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get MT5 connection status
+ */
+
+export function useGetMt5Status<
+  TData = Awaited<ReturnType<typeof getMt5Status>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMt5Status>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMt5StatusQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
