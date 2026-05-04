@@ -3,20 +3,28 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Ejidiah AI Trading Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: trades
+    description: Trade journal operations
+  - name: signals
+    description: AI trading signal operations
+  - name: portfolio
+    description: Portfolio and account operations
+  - name: market
+    description: Market regime and analysis
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,278 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /portfolio/summary:
+    get:
+      operationId: getPortfolioSummary
+      tags: [portfolio]
+      summary: Get portfolio summary stats
+      responses:
+        "200":
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioSummary"
+
+  /portfolio/snapshots:
+    get:
+      operationId: getPortfolioSnapshots
+      tags: [portfolio]
+      summary: Get portfolio balance history
+      parameters:
+        - in: query
+          name: days
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: List of portfolio snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortfolioSnapshot"
+    post:
+      operationId: createPortfolioSnapshot
+      tags: [portfolio]
+      summary: Record a new portfolio snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePortfolioSnapshot"
+      responses:
+        "201":
+          description: Created snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioSnapshot"
+
+  /trades:
+    get:
+      operationId: listTrades
+      tags: [trades]
+      summary: List trades in journal
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [open, closed, all]
+            default: all
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Trade list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeList"
+    post:
+      operationId: createTrade
+      tags: [trades]
+      summary: Log a new trade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTrade"
+      responses:
+        "201":
+          description: Created trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+  /trades/{id}:
+    get:
+      operationId: getTrade
+      tags: [trades]
+      summary: Get a trade by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateTrade
+      tags: [trades]
+      summary: Update a trade (close, add notes)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTrade"
+      responses:
+        "200":
+          description: Updated trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+    delete:
+      operationId: deleteTrade
+      tags: [trades]
+      summary: Delete a trade
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /signals:
+    get:
+      operationId: listSignals
+      tags: [signals]
+      summary: List AI trading signals
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, expired, triggered, all]
+            default: active
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Signal list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signal"
+    post:
+      operationId: createSignal
+      tags: [signals]
+      summary: Create a new AI signal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSignal"
+      responses:
+        "201":
+          description: Created signal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signal"
+
+  /signals/{id}:
+    patch:
+      operationId: updateSignal
+      tags: [signals]
+      summary: Update signal status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSignal"
+      responses:
+        "200":
+          description: Updated signal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signal"
+
+  /market/regime:
+    get:
+      operationId: getCurrentMarketRegime
+      tags: [market]
+      summary: Get current market regime
+      responses:
+        "200":
+          description: Current market regime
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketRegime"
+    post:
+      operationId: recordMarketRegime
+      tags: [market]
+      summary: Record a new market regime detection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMarketRegime"
+      responses:
+        "201":
+          description: Created regime
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketRegime"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [portfolio]
+      summary: Get aggregated dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +311,337 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required: [error]
+
+    PortfolioSummary:
+      type: object
+      properties:
+        balance:
+          type: number
+        equity:
+          type: number
+        totalPnl:
+          type: number
+        dailyPnl:
+          type: number
+        weeklyPnl:
+          type: number
+        winRate:
+          type: number
+        totalTrades:
+          type: integer
+        openTrades:
+          type: integer
+        drawdown:
+          type: number
+        peakBalance:
+          type: number
+      required: [balance, equity, totalPnl, dailyPnl, weeklyPnl, winRate, totalTrades, openTrades, drawdown, peakBalance]
+
+    PortfolioSnapshot:
+      type: object
+      properties:
+        id:
+          type: integer
+        balance:
+          type: number
+        equity:
+          type: number
+        pnl:
+          type: number
+        drawdown:
+          type: number
+        recordedAt:
+          type: string
+          format: date-time
+      required: [id, balance, equity, pnl, drawdown, recordedAt]
+
+    CreatePortfolioSnapshot:
+      type: object
+      properties:
+        balance:
+          type: number
+        equity:
+          type: number
+        pnl:
+          type: number
+        drawdown:
+          type: number
+      required: [balance, equity, pnl, drawdown]
+
+    Trade:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        direction:
+          type: string
+          enum: [BUY, SELL]
+        strategy:
+          type: string
+        entryPrice:
+          type: number
+        exitPrice:
+          type: number
+          nullable: true
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        lotSize:
+          type: number
+        pnl:
+          type: number
+          nullable: true
+        pnlPips:
+          type: number
+          nullable: true
+        status:
+          type: string
+          enum: [open, closed, cancelled]
+        confidence:
+          type: integer
+        regime:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, symbol, direction, strategy, entryPrice, stopLoss, takeProfit, lotSize, status, confidence, openedAt]
+
+    TradeList:
+      type: object
+      properties:
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Trade"
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+      required: [trades, total, offset, limit]
+
+    CreateTrade:
+      type: object
+      properties:
+        symbol:
+          type: string
+        direction:
+          type: string
+          enum: [BUY, SELL]
+        strategy:
+          type: string
+        entryPrice:
+          type: number
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        lotSize:
+          type: number
+        confidence:
+          type: integer
+        regime:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+      required: [symbol, direction, strategy, entryPrice, stopLoss, takeProfit, lotSize, confidence]
+
+    UpdateTrade:
+      type: object
+      properties:
+        exitPrice:
+          type: number
+        pnl:
+          type: number
+        pnlPips:
+          type: number
+        status:
+          type: string
+          enum: [open, closed, cancelled]
+        notes:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+
+    Signal:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        direction:
+          type: string
+          enum: [BUY, SELL]
+        strategy:
+          type: string
+        entryPrice:
+          type: number
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        confidence:
+          type: integer
+        regime:
+          type: string
+        status:
+          type: string
+          enum: [active, expired, triggered]
+        riskReward:
+          type: number
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, symbol, direction, strategy, entryPrice, stopLoss, takeProfit, confidence, regime, status, riskReward, createdAt]
+
+    CreateSignal:
+      type: object
+      properties:
+        symbol:
+          type: string
+        direction:
+          type: string
+          enum: [BUY, SELL]
+        strategy:
+          type: string
+        entryPrice:
+          type: number
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        confidence:
+          type: integer
+        regime:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [symbol, direction, strategy, entryPrice, stopLoss, takeProfit, confidence, regime]
+
+    UpdateSignal:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, expired, triggered]
+
+    MarketRegime:
+      type: object
+      properties:
+        id:
+          type: integer
+        regime:
+          type: string
+          enum: [TRENDING, RANGING, VOLATILE, LOW_VOLATILITY]
+        confidence:
+          type: integer
+        adx:
+          type: number
+          nullable: true
+        atr:
+          type: number
+          nullable: true
+        symbol:
+          type: string
+        timeframe:
+          type: string
+        detectedAt:
+          type: string
+          format: date-time
+      required: [id, regime, confidence, symbol, timeframe, detectedAt]
+
+    CreateMarketRegime:
+      type: object
+      properties:
+        regime:
+          type: string
+          enum: [TRENDING, RANGING, VOLATILE, LOW_VOLATILITY]
+        confidence:
+          type: integer
+        adx:
+          type: number
+          nullable: true
+        atr:
+          type: number
+          nullable: true
+        symbol:
+          type: string
+        timeframe:
+          type: string
+      required: [regime, confidence, symbol, timeframe]
+
+    DashboardStats:
+      type: object
+      properties:
+        balance:
+          type: number
+        totalPnl:
+          type: number
+        dailyPnl:
+          type: number
+        winRate:
+          type: number
+        totalTrades:
+          type: integer
+        openTrades:
+          type: integer
+        activeSignals:
+          type: integer
+        drawdown:
+          type: number
+        consecutiveLosses:
+          type: integer
+        regime:
+          type: string
+          nullable: true
+        regimeConfidence:
+          type: integer
+          nullable: true
+        bestTrade:
+          type: number
+          nullable: true
+        worstTrade:
+          type: number
+          nullable: true
+        avgRR:
+          type: number
+          nullable: true
+      required: [balance, totalPnl, dailyPnl, winRate, totalTrades, openTrades, activeSignals, drawdown, consecutiveLosses]
