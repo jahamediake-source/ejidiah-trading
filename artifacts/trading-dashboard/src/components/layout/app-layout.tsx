@@ -1,20 +1,23 @@
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { Activity, BarChart2, Briefcase, LayoutDashboard, Radio, MonitorDot } from "lucide-react";
+import { Activity, BarChart2, Briefcase, LayoutDashboard, Radio, MonitorDot, Calculator } from "lucide-react";
 import { useHealthCheck } from "@workspace/api-client-react";
+import { useMt5Notifications } from "@/hooks/use-mt5-notifications";
 
 const navigation = [
-  { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Trades", href: "/trades", icon: Briefcase },
-  { name: "Signals", href: "/signals", icon: Radio },
-  { name: "Portfolio", href: "/portfolio", icon: BarChart2 },
-  { name: "Market Regime", href: "/market", icon: Activity },
-  { name: "MT5 Bridge", href: "/mt5", icon: MonitorDot },
+  { name: "Dashboard",     href: "/",           icon: LayoutDashboard },
+  { name: "Trades",        href: "/trades",      icon: Briefcase },
+  { name: "Signals",       href: "/signals",     icon: Radio },
+  { name: "Portfolio",     href: "/portfolio",   icon: BarChart2 },
+  { name: "Market Regime", href: "/market",      icon: Activity },
+  { name: "MT5 Bridge",    href: "/mt5",         icon: MonitorDot },
+  { name: "Calculator",    href: "/calculator",  icon: Calculator },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { data: health } = useHealthCheck();
+  useMt5Notifications();
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden font-mono selection:bg-primary/30">

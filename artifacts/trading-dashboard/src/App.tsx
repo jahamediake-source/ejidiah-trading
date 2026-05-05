@@ -12,6 +12,7 @@ import Signals from "@/pages/signals";
 import Portfolio from "@/pages/portfolio";
 import Market from "@/pages/market";
 import MT5 from "@/pages/mt5";
+import Calculator from "@/pages/calculator";
 
 const queryClient = new QueryClient();
 
@@ -25,6 +26,7 @@ function Router() {
         <Route path="/portfolio" component={Portfolio} />
         <Route path="/market" component={Market} />
         <Route path="/mt5" component={MT5} />
+        <Route path="/calculator" component={Calculator} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>
