@@ -38,7 +38,7 @@ app.use("/api", router);
 
 // In production, serve the built React frontend
 if (process.env.NODE_ENV === "production") {
-  const frontendDist = path.resolve(__dirname, "../../artifacts/trading-dashboard/dist/public");
+  const frontendDist = path.resolve(process.cwd(), "artifacts/trading-dashboard/dist/public");
   if (existsSync(frontendDist)) {
     app.use(express.static(frontendDist));
     // SPA fallback — return index.html for all non-API routes
